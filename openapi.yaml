@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: Food Calorie API
+  description: |
+    A simple REST API for tracking food calorie intake. Provides endpoints for creating,
+    listing, and analyzing food calorie entries.
+  version: 0.1.0
+  contact:
+    name: Food Calorie API
+servers:
+  - url: http://localhost:5001
+    description: Development server
+
+paths:
+  /api/foods:
+    get:
+      summary: List food entries
+      description: Retrieve a list of food calorie entries with optional date filtering and pagination
+      operationId: listFoodEntries
+      parameters:
+        - name: start_date
+          in: query
+          description: Filter entries from this date (ISO8601 format)
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-01-01"
+        - name: end_date
+          in: query
+          description: Filter entries to this date (ISO8601 format)
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-01-31"
+        - name: limit
+          in: query
+          description: Maximum number of entries to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: offset
+          in: query
+          description: Number of entries to skip
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    description: Total number of entries matching filters
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodEntry'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      summary: Create food entry
+      description: Create a new food calorie entry
+      operationId: createFoodEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFoodEntryRequest'
+      responses:
+        '201':
+          description: Entry created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoodEntry'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/foods/stats:
+    get:
+      summary: Get calorie statistics
+      description: Calculate calorie statistics for a date range
+      operationId: getCalorieStats
+      parameters:
+        - name: start_date
+          in: query
+          description: Start of date range (ISO8601 format)
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-01-01"
+        - name: end_date
+          in: query
+          description: End of date range (ISO8601 format)
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-01-31"
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalorieStats'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    FoodEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Unique identifier (auto-generated)
+          example: 1
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO8601 UTC timestamp
+          example: "2026-01-01T08:30:00Z"
+        food_name:
+          type: string
+          description: Name of the food
+          minLength: 1
+          maxLength: 200
+          example: "Apple"
+        calories:
+          type: number
+          format: float
+          description: Calorie value (rounded to 1 decimal place)
+          minimum: 0
+          maximum: 10000
+          example: 95.0
+        notes:
+          type: string
+          nullable: true
+          description: Optional notes
+          maxLength: 500
+          example: "Morning snack"
+      required:
+        - id
+        - timestamp
+        - food_name
+        - calories
+
+    CreateFoodEntryRequest:
+      type: object
+      properties:
+        food_name:
+          type: string
+          description: Name of the food
+          minLength: 1
+          maxLength: 200
+          example: "Chicken Breast"
+        calories:
+          type: number
+          format: float
+          description: Calorie value (0-10000, rounded to 1 decimal)
+          minimum: 0
+          maximum: 10000
+          example: 165.5
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO8601 UTC timestamp (optional, defaults to server time, cannot be in the future)
+          example: "2026-01-01T08:30:00Z"
+        notes:
+          type: string
+          description: Optional notes
+          maxLength: 500
+          example: "Grilled, 100g"
+      required:
+        - food_name
+        - calories
+
+    CalorieStats:
+      type: object
+      properties:
+        total_calories:
+          type: number
+          format: float
+          description: Total calories in date range
+          example: 5420.5
+        average_per_day:
+          type: number
+          format: float
+          description: Average calories per day (includes days with no entries)
+          example: 1806.83
+        total_entries:
+          type: integer
+          description: Number of entries in date range
+          example: 18
+        date_range:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date
+              example: "2026-01-01"
+            end:
+              type: string
+              format: date
+              example: "2026-01-03"
+      required:
+        - total_calories
+        - average_per_day
+        - total_entries
+        - date_range
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+          example: "Validation failed"
+        code:
+          type: string
+          description: Machine-readable error code
+          enum:
+            - INVALID_INPUT
+            - FUTURE_TIMESTAMP
+            - STORAGE_ERROR
+            - NOT_FOUND
+            - INTERNAL_ERROR
+          example: "INVALID_INPUT"
+        details:
+          type: array
+          description: Detailed error information
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                description: Field name that failed validation
+                example: "calories"
+              message:
+                type: string
+                description: Specific error message
+                example: "Must be >= 0"
+      required:
+        - error
+        - code
